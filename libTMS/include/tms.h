@@ -88,16 +88,16 @@ decompressToSndStage(const std::array<internal::BitBuffer<2>, 3>& threeLines)
 inline std::vector<std::uint8_t>
 decompressLine(const std::array<internal::BitBuffer<10>, 3>& linesAfterSndStage) {
     std::vector<std::uint8_t> ret;
-    ret.resize(linesAfterSndStage.size() - 2);
-    for (std::size_t i = 0; i < linesAfterSndStage.size() - 2; ++i)
+    ret.resize(linesAfterSndStage[0].lineSize() - 2);
+    for (std::size_t lineCol = 1; lineCol < linesAfterSndStage[0].lineSize() - 1; ++lineCol)
     {
         internal::Mat<std::uint16_t, 3, 3> c;
         for (std::size_t row = 0; row < 3; ++row) {
             for (std::size_t col = 0; col < 3; ++col) {
-                c(row, col) = linesAfterSndStage[row + i + 1].get<std::uint16_t>(col);
+                c(row, col) = linesAfterSndStage[row].get<std::uint16_t>(col+ lineCol - 1);
             }
         }
-        ret[i] = thdStage(c);
+        ret[lineCol - 1] = thdStage(c);
     }
     return ret;
 }

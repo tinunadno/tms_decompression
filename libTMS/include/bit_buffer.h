@@ -15,28 +15,28 @@ public:
 
     BitBuffer(const Container& data, std::size_t size)
         : _data(data)
-        , _size(size)
+        , _elementCount(size)
     { }
 
     BitBuffer(Container&& data, std::size_t size)
         : _data(std::move(data))
-        , _size(size)
+        , _elementCount(size)
     { }
 
     BitBuffer(const std::uint8_t* data, std::size_t size)
-        : _data(data, data + size)
-        , _size(size)
+        : _data(data, data + (size * ElemSize / 8 + 1))
+        , _elementCount(size)
     { }
 
     explicit BitBuffer(std::size_t size)
         : _data(size * ElemSize / 8 + 1)
-        , _size(size)
+        , _elementCount(size)
     { }
 
     template<typename T>
     explicit BitBuffer(const std::vector<T>& src, std::size_t size)
         : _data(size * ElemSize / 8 + 1)
-        , _size(size)
+        , _elementCount(size)
     {
         for (std::size_t i = 0; i < size; ++i)
             set(i, src[i]);
@@ -50,7 +50,7 @@ public:
     >
     explicit BitBuffer(Args&&... args)
         : _data(sizeof...(Args) * ElemSize / 8 + 1)
-        , _size(sizeof...(Args))
+        , _elementCount(sizeof...(Args))
     {
         std::size_t i = 0;
         (set(i++, args), ...);
@@ -61,7 +61,7 @@ public:
     NumericT get(std::size_t idx) const
     {
 #ifndef NDEBUG
-        assert(idx < _size);
+        assert(idx < _elementCount);
 #endif
         constexpr std::size_t BITS = 8;
 
@@ -93,7 +93,7 @@ public:
     void set(std::size_t idx, NumericT v)
     {
 #ifndef NDEBUG
-        assert(idx < _size);
+        assert(idx < _elementCount);
 #endif
         constexpr std::size_t BITS = 8;
 
@@ -119,10 +119,10 @@ public:
         }
     }
 
-    [[nodiscard]] std::size_t lineSize() const { return _size; }
+    [[nodiscard]] std::size_t lineSize() const { return _elementCount; }
 
     template<typename NumericT, typename OtherContainer>
-    static BitBuffer fromArray(const OtherContainer& data) {
+    static BitBuffer fromNonPackedArray(const OtherContainer& data) {
         BitBuffer result(data.size());
         for (std::size_t i = 0; i < data.size(); ++i)
             result.set<NumericT>(i, data[i]);
@@ -130,10 +130,10 @@ public:
     }
 
     /// \warning lines must be aligned!!
-    static std::vector<BitBuffer> fromArray(const std::vector<std::uint8_t>& data, std::size_t lineSize)
+    [[deprecated]] static std::vector<BitBuffer> fromArray(const std::vector<std::uint8_t>& data, std::size_t lineSize)
     {
         std::vector<BitBuffer> result;
-        std::size_t totalLines = data.size() / lineSize;
+        std::size_t totalLines = data.size() * 8 / ElemSize / lineSize;
         result.resize(totalLines);
         for (std::size_t i = 0; i < totalLines; ++i) {
             result[i] = BitBuffer(data.data() + i * lineSize, lineSize);
@@ -144,7 +144,7 @@ public:
 private:
 
     Container _data;
-    std::size_t _size;
+    std::size_t _elementCount;
 };
 
 } // namespace tms::internal
